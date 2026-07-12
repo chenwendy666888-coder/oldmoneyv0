@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ashworth · 老钱家族模拟器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Cormorant+SC:wght@500;600&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#132019;            /* 瓶绿墨底 · the library at dusk */
+    --bg-deep:#0d1712;
+    --panel:#ece0c4;         /* 羊皮纸 · aged vellum */
+    --panel-edge:#d8c9a3;
+    --ink:#241f16;           /* 墨色 */
+    --ink-soft:#5c5340;
+    --gilt:#b89142;          /* 烫金 · antique gilt */
+    --gilt-soft:#9a7a34;
+    --claret:#6f2b2b;        /* 酒红 · oxblood */
+    --green-line:#2c4536;
+    --cream:#e8dfc8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(120% 90% at 50% -10%, #1c2e24 0%, var(--bg) 45%, var(--bg-deep) 100%);
+    color:var(--cream);
+    font-family:"Noto Serif SC","Cormorant Garamond",serif;
+    line-height:1.75;
+    min-height:100%;
+    display:flex;
+    justify-content:center;
+    padding:32px 18px 72px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .stage{width:100%;max-width:680px}
+
+  /* ---- 纹章头 ---- */
+  .crest{text-align:center;margin-bottom:26px;position:relative}
+  .crest .shield{
+    width:56px;height:64px;margin:0 auto 10px;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--gilt);
+  }
+  .crest .shield svg{width:100%;height:100%}
+  .crest .house{
+    font-family:"Cormorant SC","Cormorant Garamond",serif;
+    letter-spacing:.42em;
+    font-size:14px;
+    color:var(--gilt);
+    text-indent:.42em;
+  }
+  .crest .motto{
+    font-family:"Cormorant Garamond",serif;
+    font-style:italic;
+    font-size:15px;
+    color:var(--ink-soft);
+    color:#a99a72;
+    margin-top:4px;
+  }
+  .rule{
+    height:1px;margin:20px auto;max-width:420px;
+    background:linear-gradient(90deg,transparent,var(--green-line) 12%,var(--gilt-soft) 50%,var(--green-line) 88%,transparent);
+    opacity:.7;
+  }
+
+  /* ---- 藏书票式数值面板 ---- */
+  .plate{
+    border:1px solid var(--green-line);
+    background:rgba(9,17,13,.35);
+    border-radius:2px;
+    padding:14px 18px 16px;
+    margin-bottom:26px;
+  }
+  .plate .plate-label{
+    font-family:"Cormorant SC",serif;
+    letter-spacing:.34em;text-indent:.34em;
+    font-size:11px;color:var(--gilt);
+    text-align:center;margin-bottom:12px;opacity:.85;
+  }
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:11px 26px}
+  .stat{}
+  .stat .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+  .stat .name{font-size:14.5px;letter-spacing:.06em;color:var(--cream)}
+  .stat .val{font-family:"Cormorant Garamond",serif;font-size:15px;color:var(--gilt);transition:color .3s}
+  .stat .bar{height:3px;background:#20342a;border-radius:2px;overflow:hidden}
+  .stat .fill{height:100%;background:linear-gradient(90deg,var(--gilt-soft),var(--gilt));width:0;transition:width .6s cubic-bezier(.2,.7,.3,1)}
+  .stat.flash .val{color:#f0d98a}
+  .wealth{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:baseline;
+    border-top:1px solid var(--green-line);margin-top:4px;padding-top:11px}
+  .wealth .name{font-size:14.5px;letter-spacing:.06em}
+  .wealth .val{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:16px;color:var(--gilt)}
+
+  /* ---- 叙事卡 · 羊皮纸 ---- */
+  .card{
+    background:
+      linear-gradient(180deg, #f2e8ce, var(--panel) 55%, #e4d6b4);
+    color:var(--ink);
+    border:1px solid var(--panel-edge);
+    border-radius:2px;
+    box-shadow:0 22px 50px -24px rgba(0,0,0,.75), inset 0 0 0 4px rgba(184,145,66,.10);
+    padding:34px 34px 30px;
+  }
+  .scene-tag{
+    font-family:"Cormorant SC",serif;
+    letter-spacing:.3em;text-indent:.3em;
+    font-size:11px;color:var(--gilt-soft);
+    margin-bottom:16px;
+  }
+  .prose{font-size:17.5px;color:var(--ink)}
+  .prose p{margin-bottom:14px}
+  .prose p:last-child{margin-bottom:0}
+  .prose .speaker{
+    font-family:"Cormorant SC",serif;letter-spacing:.14em;
+    font-size:12.5px;color:var(--claret);display:block;margin-bottom:2px;
+  }
+  .prose em{font-style:italic;color:#4a3f27}
+  .fade{animation:rise .7s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---- 选择 ---- */
+  .choices{margin-top:26px;display:flex;flex-direction:column;gap:11px}
+  .choice{
+    text-align:left;width:100%;cursor:pointer;
+    font-family:inherit;font-size:16.5px;color:var(--ink);
+    background:rgba(255,255,255,.35);
+    border:1px solid var(--panel-edge);
+    border-left:2px solid var(--gilt-soft);
+    border-radius:2px;
+    padding:13px 16px 13px 18px;
+    transition:background .18s,border-color .18s,transform .12s;
+    display:flex;gap:12px;align-items:baseline;
+  }
+  .choice .mk{font-family:"Cormorant Garamond",serif;font-style:italic;color:var(--gilt-soft);font-size:16px;flex:none}
+  .choice:hover{background:rgba(255,255,255,.62);border-left-color:var(--claret)}
+  .choice:active{transform:translateY(1px)}
+  .choice:focus-visible{outline:2px solid var(--claret);outline-offset:2px}
+
+  /* ---- 结局 ---- */
+  .ending .card{background:linear-gradient(180deg,#f2e8ce,#e6d8b6)}
+  .ending-title{
+    font-family:"Cormorant Garamond",serif;
+    font-size:30px;font-weight:600;color:var(--claret);
+    text-align:center;line-height:1.25;margin-bottom:6px;
+  }
+  .ending-sub{
+    text-align:center;font-family:"Cormorant SC",serif;
+    letter-spacing:.22em;text-indent:.22em;font-size:12px;
+    color:var(--gilt-soft);margin-bottom:22px;
+  }
+  .restart{
+    margin:24px auto 0;display:block;cursor:pointer;
+    font-family:"Cormorant SC",serif;letter-spacing:.2em;text-indent:.2em;
+    font-size:12px;color:var(--gilt);
+    background:transparent;border:1px solid var(--green-line);
+    padding:11px 22px;border-radius:2px;transition:.2s;
+  }
+  .restart:hover{border-color:var(--gilt);color:#f0d98a}
+
+  .foot{text-align:center;margin-top:30px;font-family:"Cormorant Garamond",serif;
+    font-style:italic;font-size:13px;color:#6f6a56;opacity:.7}
+
+  @media (max-width:520px){
+    .card{padding:26px 22px 24px}
+    .prose{font-size:16.5px}
+    .stats{gap:11px 16px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .fade{animation:none}
+    .stat .fill{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <div class="crest">
+    <div class="shield" aria-hidden="true">
+      <svg viewBox="0 0 56 64">
+        <path d="M4 4 H52 V34 C52 50 40 58 28 62 C16 58 4 50 4 34 Z"
+              fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M28 14 L33 24 L44 24 L35 31 L38 42 L28 35 L18 42 L21 31 L12 24 L23 24 Z"
+              fill="currentColor" opacity=".9"/>
+      </svg>
+    </div>
+    <div class="house">THE&nbsp;HOUSE&nbsp;OF&nbsp;ASHWORTH</div>
+    <div class="motto">Tenui nec dimittam · 已得之物，绝不松手</div>
+  </div>
+
+  <div class="plate">
+    <div class="plate-label">继承人 · 状态</div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="rule"></div>
+
+  <div id="game"></div>
+
+  <div class="foot">Ashworth Hall · 约克郡 · 1906 年夏 — 可玩原型 v0.1</div>
+</div>
+
+<script>
+/* ============================================================
+   老钱家族模拟器 · Ashworth 家 · 爱德华时代 · 可玩切片
+   数据驱动：往 SCENES 里加节点就能扩剧情。
+   ============================================================ */
+
+const STAT_DEF = [
+  { key:'声望', desc:'reputation' },
+  { key:'教养', desc:'refinement' },
+  { key:'人脉', desc:'connections' },
+  { key:'松弛', desc:'ease' },
+];
+
+function newState(){
+  return {
+    声望: 80, 教养: 75, 人脉: 70, 松弛: 85,
+    _隐忧: 0,               // 埋起来的那根"刺"。想纯爽的人永远看不到它。
+    flags: {},
+  };
+}
+let state = newState();
+
+/* ---------------- 剧情 ---------------- */
+const SCENES = {
+
+  start: {
+    tag:'序 · 七月的清晨',
+    text:[
+      `约克郡的清晨从不吵闹——因为放眼望去的整片山谷，都是你家的，没人敢吵。`,
+      `你是 Ashworth 伯爵府的独子与继承人。你此生最艰巨的任务，是继续存在，并且优雅地继承这一切。`,
+      `<span class="speaker">HASTINGS · 贴身男仆</span>门外，Hastings 已经无声地候了一刻钟。他不敲门——有教养的仆人，懂得等待。`,
+    ],
+    choices:[
+      { mk:'—', label:'睁开眼。让新的一天开始。', next:'morning' },
+    ]
+  },
+
+  morning: {
+    tag:'上午 · 卧房',
+    text:[
+      `Hastings 拉开窗帘，晨光铺满一床。他不慌不忙地报出今日的安排：早餐，十一点有位访客，以及——今晚，为你举办的那场化妆舞会。`,
+      `“先生今天想如何开始？”`,
+    ],
+    choices:[
+      { mk:'i', label:'再赖半个钟头。世界可以等。',
+        eff:{松弛:+4}, tip:'枕头很软，帝国很稳。', next:'breakfast' },
+      { mk:'ii', label:'起身，骑马去鹿苑巡一圈。',
+        eff:{教养:+3, 声望:+2}, tip:'晨雾里的鹿群，见了你会让路。', next:'breakfast' },
+      { mk:'iii', label:'靠在枕上读《泰晤士报》，顺口吩咐卖掉些南非的股份。',
+        eff:{人脉:+3}, tip:'一句话的事。远方某个账房先生会为此忙上一周。', next:'breakfast' },
+    ]
+  },
+
+  breakfast: {
+    tag:'上午 · 早餐厅',
+    text:[
+      `长桌一端，伯爵夫人——你母亲——正就着银匙吃她的水煮蛋。二十步开外，是给你留的位子。`,
+      `<span class="speaker">伯爵夫人</span>“今晚半个郡里适婚的姑娘都会来。达灵顿家的、彭伯顿家的……你总该挑一个了，亲爱的。”`,
+      `你给自己斟了杯咖啡，把这句话像糖一样搅了进去，没喝。`,
+    ],
+    choices:[
+      { mk:'i', label:'“母亲，我连今晚穿什么都还没决定呢。”',
+        eff:{松弛:+2}, tip:'她叹气。但拿你没办法——从来如此。', next:'visitor' },
+      { mk:'ii', label:'温和地应付两句，让她安心。',
+        eff:{教养:+2, 人脉:+1}, tip:'一个得体的儿子，是家族最省心的资产。', next:'visitor' },
+    ]
+  },
+
+  visitor: {
+    tag:'上午 · 十一点 · 会客室',
+    text:[
+      `来客是位彭布罗克先生——乡下律师，衣着体面，却掩不住那股“新钱”的簇新气味。他为儿子谋一个伦敦俱乐部的名额而来，需要你替他递一句话给对的人。`,
+      `他站着。你坐着。这就是全部的力学关系。`,
+    ],
+    choices:[
+      { mk:'i', label:'慷慨应下。对你不过一句话，对他却是一道门。',
+        eff:{人脉:+4, 声望:+2}, tip:'施恩从不费力，这正是施恩最迷人的地方。', next:'afternoon' },
+      { mk:'ii', label:'慵懒地说“交给管家安排吧”，眼皮都没抬。',
+        eff:{松弛:+3}, tip:'他悻悻地退下。但也说不出你半个不字。', next:'afternoon' },
+      { mk:'iii', label:'微笑着，提一个小小的条件。',
+        eff:{人脉:+3, 教养:-2}, unease:+2,
+        tip:'话出口的瞬间，你听见自己的声音——和父亲，一模一样。', next:'afternoon' },
+    ]
+  },
+
+  afternoon: {
+    tag:'下午 · 打发时光',
+    text:[
+      `午后漫长得像一条河。舞会要到入夜才开始。这几个钟头，属于你，也只属于你。`,
+    ],
+    choices:[
+      { mk:'i', label:'加入猎狐。红外套、猎号、和一整队为你策马的人。',
+        eff:{声望:+4, 松弛:-1}, tip:'你未必真的在乎那只狐狸。你在乎的是所有人都看着你。', next:'ballprep' },
+      { mk:'ii', label:'泡进图书馆，读一整个下午没人会读的书。',
+        eff:{教养:+4}, unease:+1,
+        tip:'皮革、旧纸、和你自己的呼吸。你有点希望，能一直待在这里。', next:'ballprep' },
+      { mk:'iii', label:'驱车进伦敦，去萨维尔街的裁缝那儿，为今晚试装。',
+        eff:{教养:+2, 声望:+2}, tip:'三个人围着你转了两个钟头。你从头到尾没动一根手指。', next:'ballprep' },
+    ]
+  },
+
+  ballprep: {
+    tag:'黄昏 · 更衣室',
+    text:[
+      `今晚是化妆舞会。整座宅子已经点起上千支蜡烛，乐队在长廊尽头调音。Hastings 摊开三套装扮，等你定夺。`,
+      `你今晚，想成为谁？`,
+    ],
+    choices:[
+      { mk:'i', label:'威尼斯总督：金线、绯袍、沉甸甸的华贵。',
+        eff:{声望:+4}, flag:'costume:doge',
+        tip:'你要的不是好看，是让人一进厅就先看见你。', next:'ball' },
+      { mk:'ii', label:'一身纯黑，只戴半张银面具。',
+        eff:{教养:+3, 松弛:+2}, flag:'costume:mask',
+        tip:'最贵的从不是最亮的。克制，本身就是一种炫耀。', next:'ball' },
+      { mk:'iii', label:'扮成拜伦勋爵——那个把整个世界得罪光的诗人。',
+        eff:{声望:+3}, unease:+2, flag:'costume:byron',
+        tip:'“疯狂、邪恶，见之危险。”你笑了。有那么一瞬，你希望这是真的。', next:'ball' },
+    ]
+  },
+
+  ball: {
+    tag:'入夜 · 舞会大厅',
+    text:[
+      `你踏进大厅的那一刻，整间屋子——三百支蜡烛、四十桌银器、和满厅衣香鬓影——像退潮一样，齐齐转向你。`,
+      `一位公爵夫人隔着人群，用扇子朝你点了点。她想要你今晚的第一支舞。`,
+      `而角落里，年轻的兰斯代尔子爵正拔高嗓门讲他的赛马、他的游艇，努力让所有人听见——努力得，有点吃力。`,
+    ],
+    choices:[
+      { mk:'i', label:'穿过全场，把第一支舞给公爵夫人。',
+        eff:{人脉:+4, 声望:+2}, tip:'你没有争取任何东西。东西自己朝你来。', next:'rival' },
+      { mk:'ii', label:'先在原地站一会儿，让全场多看你几眼。',
+        eff:{松弛:+3, 声望:+2}, tip:'让别人等，是一种只有你付得起的奢侈。', next:'rival' },
+    ]
+  },
+
+  rival: {
+    tag:'入夜 · 舞会大厅',
+    text:[
+      `兰斯代尔子爵终于逮住机会，端着酒走过来，笑容里藏着钩子：“Ashworth，听说令尊的庄园……近来收成不太好？”`,
+      `一句话，全场竖起了耳朵。`,
+    ],
+    choices:[
+      { mk:'i', label:'轻描淡写：“是吗？我从不过问这些。”',
+        eff:{声望:+4, 松弛:+2}, tip:'能对钱毫不在意，本身就是最响亮的有钱。他脸红了。', next:'terrace' },
+      { mk:'ii', label:'亲切地回敬，反倒夸他那匹马养得不错。',
+        eff:{教养:+3, 人脉:+2}, tip:'你越客气，他越显得局促。这是老钱才玩得起的礼貌。', next:'terrace' },
+    ]
+  },
+
+  terrace: {
+    tag:'深夜 · 露台',
+    text:[
+      `你信步走到露台上透气。身后是灯火、音乐、和为你而转的整个世界；面前是黑沉沉的鹿苑，和一轮不属于任何人的月亮。`,
+      `万籁之中，你忽然听见一个很轻的声音，不知从哪里冒出来：`,
+      `<em>——这一切，迟早都是你的。可你有没有想过，你到底，想不想要它？</em>`,
+    ],
+    choices:[
+      { mk:'i', label:'一笑置之，回厅里去。夜还长，酒还满。',
+        eff:{松弛:+3}, tip:'有些问题，含着金汤匙的人，从不必回答。', next:'end' },
+      { mk:'ii', label:'在栏杆边，多站了一会儿。',
+        eff:{教养:+2}, unease:+3,
+        tip:'月亮很好。你第一次觉得，这座笼子，也许是金的，但它确实是笼子。', next:'end' },
+    ]
+  },
+
+  end: { ending:true },
+};
+
+/* ---------------- 结局判定 ---------------- */
+function resolveEnding(){
+  const s = state;
+  // 主导属性 → 你成了哪种贵公子
+  const rank = [['声望',s.声望],['教养',s.教养],['人脉',s.人脉],['松弛',s.松弛]]
+    .sort((a,b)=>b[1]-a[1]);
+  const top = rank[0][0];
+
+  const map = {
+    声望:{ t:'全场的焦点', s:'THE ONE EVERYONE WATCHES',
+      p:`你走到哪里，光就打到哪里。人们记住 Ashworth 这个姓，是因为记住了你的脸。这一天，你没有争取任何东西——因为一切本就为你而设。`},
+    教养:{ t:'书斋里的贵公子', s:'THE ONE WHO READS',
+      p:`舞会散尽，你却更像属于那间图书馆。你的教养不是拿来炫的，是长在骨头里的。这样的人，家族养得起，也养得久。`},
+    人脉:{ t:'织网的人', s:'THE ONE WHO CONNECTS',
+      p:`你从不求人，人却都欠你一句话。今天你随手递出的每一个人情，都会在某个你想不起的日子，安静地生利。`},
+    松弛:{ t:'慵懒的继承人', s:'THE ONE AT EASE',
+      p:`你把这一天过得像一场午睡。世界为你让路，而你连谢都懒得说——这不是傲慢，是你从出生起就没学过“着急”这个词。`},
+  };
+  const base = map[top];
+
+  // 那根刺，只有埋够深的人才看得见
+  let extra = '';
+  if(s._隐忧 >= 6){
+    extra = `<p><em>可是，就在这镀金的一天将尽时，有个念头没散去：这一切足够丰盛，唯独，好像没有一样，是你自己选的。——这条心事，我们下一章再说。</em></p>`;
+  }
+
+  return { top, base, extra };
+}
+
+/* ---------------- 渲染 ---------------- */
+const gameEl = document.getElementById('game');
+const statsEl = document.getElementById('stats');
+
+function renderStats(changed){
+  let html = '';
+  STAT_DEF.forEach(d=>{
+    const v = Math.max(0, Math.min(100, state[d.key]));
+    const isFlash = changed && changed.includes(d.key);
+    html += `<div class="stat ${isFlash?'flash':''}">
+      <div class="top"><span class="name">${d.key}</span><span class="val">${v}</span></div>
+      <div class="bar"><div class="fill" style="width:${v}%"></div></div>
+    </div>`;
+  });
+  html += `<div class="wealth"><span class="name">家 · 财</span><span class="val">丰盈得无须过问</span></div>`;
+  statsEl.innerHTML = html;
+  if(changed){
+    setTimeout(()=>statsEl.querySelectorAll('.stat.flash').forEach(e=>e.classList.remove('flash')),900);
+  }
+}
+
+function renderScene(id){
+  const sc = SCENES[id];
+  if(sc.ending){ renderEnding(); return; }
+
+  let body = `<div class="card fade"><div class="scene-tag">${sc.tag}</div><div class="prose">`;
+  sc.text.forEach(p=> body += `<p>${p}</p>`);
+  body += `</div><div class="choices">`;
+  sc.choices.forEach((c,i)=>{
+    body += `<button class="choice" data-i="${i}">
+      <span class="mk">${c.mk||'—'}</span><span>${c.label}</span></button>`;
+  });
+  body += `</div></div>`;
+  gameEl.innerHTML = body;
+
+  gameEl.querySelectorAll('.choice').forEach(btn=>{
+    btn.addEventListener('click',()=>choose(sc, parseInt(btn.dataset.i)));
+  });
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function choose(scene, i){
+  const c = scene.choices[i];
+  const changed = [];
+  if(c.eff){
+    for(const k in c.eff){
+      state[k] = Math.max(0, Math.min(100, state[k] + c.eff[k]));
+      changed.push(k);
+    }
+  }
+  if(c.unease) state._隐忧 += c.unease;
+  if(c.flag){ const [k,v]=c.flag.split(':'); state.flags[k]=v; }
+
+  renderStats(changed);
+
+  // 若有 tip，先闪一句旁白，再进下一幕
+  if(c.tip){
+    gameEl.innerHTML = `<div class="card fade">
+      <div class="scene-tag">${scene.tag}</div>
+      <div class="prose"><p><em>${c.tip}</em></p></div>
+      <div class="choices">
+        <button class="choice" id="cont"><span class="mk">→</span><span>继续</span></button>
+      </div></div>`;
+    document.getElementById('cont').addEventListener('click',()=>renderScene(c.next));
+    window.scrollTo({top:0,behavior:'smooth'});
+  } else {
+    renderScene(c.next);
+  }
+}
+
+function renderEnding(){
+  const {base, extra} = resolveEnding();
+  gameEl.innerHTML = `<div class="ending"><div class="card fade">
+    <div class="ending-title">${base.t}</div>
+    <div class="ending-sub">${base.s}</div>
+    <div class="prose"><p>${base.p}</p>${extra}</div>
+    <button class="restart" id="again">再过一天</button>
+  </div></div>`;
+  document.getElementById('again').addEventListener('click',()=>{
+    state = newState();
+    renderStats();
+    renderScene('start');
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------------- 启动 ---------------- */
+renderStats();
+renderScene('start');
+</script>
+</body>
+</html>
